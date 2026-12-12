@@ -18,10 +18,15 @@ if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.git'))) {
     exit 1
 }
 
+# CHANGE: run git in the folder of the template, even if the bat was started from another folder
+if ($PSScriptRoot) {
+    Set-Location -LiteralPath $PSScriptRoot
+}
+
 # 1. Fetching updates from GitHub
 Write-Host "--- Step 1: Downloading objects from GitHub ---" -ForegroundColor Cyan
 
-# CHANGE: Безопасная очистка зависших lock-файлов без убийства сторонних процессов git
+# CHANGE: remove a stuck lock file instead of killing other git processes
 $indexLock = Join-Path $PSScriptRoot ".git/index.lock"
 if (Test-Path $indexLock) {
     try {
@@ -31,9 +36,10 @@ if (Test-Path $indexLock) {
     }
 }
 
-# CHANGE: пайпим ответ "n" в stdin и отключаем авто-repack + опциональные блокировки
-# gc.auto=0 — предотвращает блокировку .idx при фоновом repack
-# CHANGE: загрузка идёт с адреса шаблона, а не из origin: работает и в клоне, и в репозитории, созданном через Use this template
+# CHANGE: answer "n" to any prompt, disable auto-repack and optional locks
+# gc.auto=0 prevents .idx locks during a background repack
+# CHANGE: download from the template address instead of origin: works in a clone and in a repository
+# CHANGE: created through "Use this template"
 $nAnswers = ("n`n" * 10)
 $nAnswers | git -c core.askPass= -c gc.auto=0 --no-optional-locks fetch --progress $Repository main
 
@@ -43,8 +49,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # 2. System paths list
-# CHANGE: аналог списка оригинала: библиотеки (Managed), .github, файлы проекта и сам обновлятор.
-# CHANGE: папка plugins и правила для ИИ-агентов в список не входят.
+# CHANGE: same idea as the original list: libraries (Managed), .github, AI rules (.knowlenge and
+# CHANGE: .rust-analyzer there), project files and the updater itself.
+# CHANGE: the plugins folder, editor settings (.vscode), README and LICENSE are not in the list,
+# CHANGE: so they are never overwritten.
 $SystemPaths = @(
     "bin",
     "carbon/managed",
@@ -52,11 +60,18 @@ $SystemPaths = @(
     ".github",
     ".gitattributes",
     ".gitignore",
+    ".cursor",
+    ".cursorrules",
+    ".windsurfrules",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "QWEN.md",
     "tools",
     "rust-template.sln",
     "rust.template.csproj",
     "FerriteCarbon.targets",
     "global.json",
+    "UpdateFerrite.bat",
     "UpdateFerrite.ps1"
 )
 
@@ -89,8 +104,8 @@ foreach ($file in $allFiles) {
 }
 
 # 3. Removing outdated libraries
-# CHANGE: библиотеки, которых больше нет в шаблоне, удаляются: в этом шаблоне они подключаются по маске,
-# CHANGE: и старый файл продолжал бы попадать в сборку. Папка plugins здесь не затрагивается.
+# CHANGE: libraries that are no longer in the template are deleted: this template references them by
+# CHANGE: a wildcard, so an old file would keep being compiled. The plugins folder is not touched here.
 Write-Host "--- Step 3: Removing outdated libraries ---" -ForegroundColor Magenta
 
 $templateLibraries = git ls-tree -r --name-only FETCH_HEAD -- bin carbon/managed
