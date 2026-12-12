@@ -97,7 +97,7 @@
 - Локализация и GameTips добавляются только если пользователь явно попросил их в текущей задаче.
 - Все планы (implementation_plan.md) и списки задач (task.md) должны быть строго на русском языке.
 - Логи в коде: `Puts()`
-- Автор в атрибуте `[Info("<Имя>", "RobinPlay-2025", "<Версия>")]`.
+- Автор в атрибуте `[Info("<Имя>", "Автор", "<Версия>")]`.
 - Установка плагина на сервер не меняется: файл `.cs` копируется в `carbon/plugins`, Carbon компилирует его сам.
 
 РЕЖИМ ПРЯМОГО ДЕЙСТВИЯ:
@@ -114,7 +114,7 @@ using UnityEngine;
 
 namespace Carbon.Plugins
 {
-    [Info("PluginName", "RobinPlay-2025", "1.0.0")]
+    [Info("PluginName", "Автор", "1.0.0")]
     [Description("Описание плагина")]
     public class PluginName : CarbonPlugin
     {
