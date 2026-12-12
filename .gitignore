@@ -1,0 +1,26 @@
+# Local Ferrite server installation used for references instead of the repository snapshot
+RustServer.local.props
+
+# Build output
+obj/
+artifacts/
+
+# Assistant and editor state
+.zcode/
+.vs/
+.idea/
+
+# Server snapshot: only managed assemblies are tracked
+#   bin/*.dll and carbon/managed/**/*.dll (see tools/sync-ferrite-references.ps1).
+/bin/**
+!/bin/*.dll
+/carbon/**
+!/carbon/managed/
+/carbon/managed/**
+!/carbon/managed/*.dll
+!/carbon/managed/*/
+/carbon/managed/*/**
+!/carbon/managed/*/*.dll
+!/carbon/managed/*/*/
+/carbon/managed/*/*/**
+!/carbon/managed/*/*/*.dll

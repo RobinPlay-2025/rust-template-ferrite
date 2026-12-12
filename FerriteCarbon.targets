@@ -1,0 +1,51 @@
+<Project>
+  <!-- CHANGE: Ссылки берутся из установки Ferrite с Carbon и не копируются в выходной каталог.
+       По умолчанию это снимок внутри репозитория (bin/ и carbon/managed/ в раскладке сервера,
+       обновляется workflow'ом Sync Ferrite data). Свойство RustServerPath переключает на любую
+       другую установку: `dotnet build -p:RustServerPath=...` или RustServer.local.props. -->
+  <PropertyGroup>
+    <FerriteRoot Condition="'$(RustServerPath)' != ''">$([MSBuild]::EnsureTrailingSlash('$(RustServerPath)'))</FerriteRoot>
+    <FerriteRoot Condition="'$(RustServerPath)' == ''">$(MSBuildThisFileDirectory)</FerriteRoot>
+    <FerriteBin>$(FerriteRoot)bin</FerriteBin>
+    <!-- CHANGE: Патчи Carbon создаются при запуске сервера; для одноимённых DLL они важнее исходных из bin. -->
+    <FerritePatched>$(FerriteRoot)carbon/ferrite/patched</FerritePatched>
+    <CarbonManaged>$(FerriteRoot)carbon/managed</CarbonManaged>
+    <CarbonManagedLib>$(CarbonManaged)/lib</CarbonManagedLib>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(FerriteBin)/Assembly-CSharp.dll')">
+    <!-- Игровые сборки Ferrite -->
+    <Reference Include="Assembly-CSharp;Assembly-CSharp-firstpass;Assembly-CSharp.Tables;Facepunch.Console;Facepunch.Network;Facepunch.System;Facepunch.Unity;Ferrite.Engine;Ferrite.Engine.Math;Ferrite.Mathematics;Rust.Data;Rust.FileSystem;Rust.Global;Rust.Localization;0Harmony;Newtonsoft.Json">
+      <HintPath>$(FerriteBin)/%(Identity).dll</HintPath>
+      <HintPath Condition="Exists('$(FerritePatched)/%(Identity).dll')">$(FerritePatched)/%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- API Carbon: тот же набор, что в поставляемом с сервером Carbon.targets, плюс пакеты расширений -->
+    <Reference Include="$(CarbonManaged)/*.dll" Exclude="$(CarbonManaged)/Carbon.Bootstrap.dll;$(CarbonManaged)/Carbon.Preloader.dll;$(CarbonManaged)/Carbon.CompilerPolyfills.Generator.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(CarbonManaged)/packages/*.dll">
+      <Private>false</Private>
+    </Reference>
+    <!-- Библиотеки из carbon/managed/lib подключаются по необходимости; остальное там даёт конфликты версий с .NET 11 -->
+    <_FerriteLib Include="JetBrains.Annotations;protobuf-net;protobuf-net.Core;websocket-sharp" />
+    <Analyzer Include="$(CarbonManaged)/Carbon.CompilerPolyfills.Generator.dll" Condition="Exists('$(CarbonManaged)/Carbon.CompilerPolyfills.Generator.dll')" />
+  </ItemGroup>
+
+  <!-- CHANGE: Библиотеки, которых нет в установке, пропускаются без предупреждений MSB3243. Пакетные
+       метаданные %(Identity) разрешены в условиях только внутри target. -->
+  <Target Name="FerriteAddLibraryReferences" BeforeTargets="ResolveAssemblyReferences" Condition="'@(_FerriteLib)' != ''">
+    <ItemGroup>
+      <Reference Include="@(_FerriteLib)" Condition="Exists('$(CarbonManagedLib)/%(_FerriteLib.Identity).dll')">
+        <HintPath>$(CarbonManagedLib)/%(_FerriteLib.Identity).dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="ValidateFerriteCarbonInstallation" BeforeTargets="ResolveAssemblyReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(RustServerPath)' != '' And !Exists('$(FerriteBin)/ferrite-server.runtimeconfig.json')" Text="RustServerPath '$(RustServerPath)' is not a Ferrite server installation: bin/ferrite-server.runtimeconfig.json is missing." />
+    <Error Condition="'$(RustServerPath)' != '' And !Exists('$(CarbonManaged)/Carbon.dll')" Text="RustServerPath '$(RustServerPath)' has no Carbon: carbon/managed/Carbon.dll is missing." />
+    <Error Condition="'$(RustServerPath)' == '' And (!Exists('$(FerriteBin)/Assembly-CSharp.dll') Or !Exists('$(CarbonManaged)/Carbon.dll'))" Text="Reference assemblies are missing in the repository snapshot (bin/Assembly-CSharp.dll and carbon/managed/Carbon.dll). Run tools/check-ferrite-updates.ps1, tools/install-ferrite.ps1 and tools/sync-ferrite-references.ps1, or pass -p:RustServerPath with the path to a Ferrite server that has Carbon." />
+  </Target>
+</Project>

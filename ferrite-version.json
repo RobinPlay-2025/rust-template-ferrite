@@ -1,0 +1,13 @@
+{
+  "steam": {
+    "appId": 258550,
+    "branch": "new-engine",
+    "buildId": "27243089"
+  },
+  "carbon": {
+    "tag": "ferrite_new_engine_build",
+    "asset": "Carbon.Windows.Debug.Ferrite.zip",
+    "sha256": "620d2c291edc1d32443bbd30b93790492a2691c6376a1a03d8f249c7b5b99352",
+    "version": "3.0.0-Debug+d60e7f394e495948cc7eb091b95bb8701df467c9"
+  }
+}

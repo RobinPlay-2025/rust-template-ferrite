@@ -1,0 +1,4 @@
+# One line-ending style on every platform, so that CI on Windows and local commits agree.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.sln text eol=crlf

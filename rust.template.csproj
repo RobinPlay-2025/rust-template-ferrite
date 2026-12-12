@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- CHANGE: Один профиль сборки под Ferrite. Debug и Release больше не выбирают фреймворк. -->
+    <Configurations>FerriteCarbon</Configurations>
+    <!-- CHANGE: Символы заданы как в настройках компилятора сервера. -->
+    <DefineConstants>$(DefineConstants);CARBON;RUST</DefineConstants>
+    <!-- CHANGE: Компилируются только исходники плагинов из plugins/. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <OutputPath>artifacts/$(Configuration)/</OutputPath>
+  </PropertyGroup>
+
+  <!-- CHANGE: Локальный путь к установленному серверу имеет приоритет над снимком ссылок в репозитории. -->
+  <Import Project="RustServer.local.props" Condition="'$(RustServerPath)' == '' And Exists('RustServer.local.props')" />
+  <Import Project="FerriteCarbon.targets" />
+
+  <ItemGroup>
+    <Compile Include="plugins/**/*.cs" />
+  </ItemGroup>
+</Project>

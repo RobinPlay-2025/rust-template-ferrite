@@ -1,0 +1,87 @@
+name: Sync Ferrite data
+
+on:
+  schedule:
+    # Every 6 hours. The server is downloaded only when a new Rust or Carbon build is found.
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-ferrite-data
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  sync:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for new Rust or Carbon builds
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $force = '${{ github.event_name }}' -eq 'workflow_dispatch'
+          ./tools/check-ferrite-updates.ps1 -SteamCmdPath "$env:RUNNER_TEMP/steamcmd" -GitHubToken $env:GITHUB_TOKEN -Force:$force
+
+      - name: Choose a drive for the server
+        id: drive
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          # The server takes about 9 GB. The system drive usually has more free space than RUNNER_TEMP.
+          $required = 13GB
+          $drive = Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' |
+            Where-Object { $_.FreeSpace -ge $required } |
+            Sort-Object FreeSpace -Descending |
+            Select-Object -First 1
+          if (-not $drive) {
+            Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Format-Table DeviceID, Size, FreeSpace
+            throw "No drive has $required bytes free for the Rust server."
+          }
+          [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "path=$($drive.DeviceID)\ferrite-server`n")
+
+      - uses: actions/setup-dotnet@v6
+        if: steps.check.outputs.changed == 'true'
+        with:
+          global-json-file: global.json
+
+      - name: Install Rust new-engine and Carbon
+        if: steps.check.outputs.changed == 'true'
+        env:
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: ./tools/install-ferrite.ps1 -Destination "${{ steps.drive.outputs.path }}" -SteamCmdPath "$env:RUNNER_TEMP/steamcmd" -LatestJson $env:LATEST
+
+      - name: Copy references into the repository
+        if: steps.check.outputs.changed == 'true'
+        env:
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: ./tools/sync-ferrite-references.ps1 -ServerPath "${{ steps.drive.outputs.path }}" -LatestJson $env:LATEST
+
+      - name: Build the template
+        if: steps.check.outputs.changed == 'true'
+        run: dotnet build rust-template.sln
+
+      - name: Commit and push
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Only the reference snapshot is staged. This workflow never commits plugin sources.
+          git add -- bin carbon ferrite-version.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host 'References are up to date.'
+            exit 0
+          }
+          $version = Get-Content -Raw ferrite-version.json | ConvertFrom-Json
+          git commit -m "Sync Ferrite references: Rust $($version.steam.buildId), Carbon $($version.carbon.version)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git push
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
