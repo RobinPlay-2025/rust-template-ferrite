@@ -1,0 +1,34 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# Plugin Structure and Carbon API
+
+- The plugin class inherits from `CarbonPlugin` and lives in `namespace Carbon.Plugins`. Only Carbon is supported.
+- Working example: `plugins/FerriteExample/FerriteExample.cs`.
+- Each plugin is one monolithic file: `plugins/<PluginName>/<PluginName>.cs`, with `README.md` next to it. Never use partial classes.
+
+# Commands
+
+- `[ChatCommand("name")]` — triggered from in-game chat, like `/fetele`. Signature: `void Command(BasePlayer player, string command, string[] args)`.
+- `[ConsoleCommand("name")]` — invoked from console (F1 or RCON). Signature: `void Command(ConsoleSystem.Arg arg)`.
+- Use a plugin-specific prefix for commands to avoid collisions.
+- Always check permissions before performing an action: `permission.RegisterPermission("plugin.action", this)` in `Init`, then `permission.UserHasPermission(player.UserIDString, "plugin.action")`.
+
+# Hooks
+
+- Lifecycle: `Init()`, `OnServerInitialized(bool initial)`, `Unload()`.
+- Never invent hook names. A wrong name compiles, but the hook is never called. Take hook names and signatures from the Carbon documentation (https://carbonmod.gg).
+
+# Configuration, Localization, Timers
+
+- Configuration: nested classes with `[JsonProperty]`, read in `LoadConfig()`, defaults in `LoadDefaultConfig()`, saved in `SaveConfig()`. All sizes, colors and positions go into the config; nothing is hardcoded.
+- Localization: `lang.RegisterMessages(dictionary, this)` and `lang.RegisterMessages(dictionary, this, "ru")` in `LoadDefaultMessages()`; read with `lang.GetMessage(key, this, player.UserIDString)`.
+- Logging: `Puts()`.
+- Timers: `timer.Every(...)`, `timer.Once(...)`. Keep the `Timer` in a field and call `Destroy()` in `Unload()`.
+
+# Safety
+
+- Always check null for `BasePlayer` and `player?.IsConnected` in delayed callbacks.
+- An unhandled exception in a thread, timer or `async void` ends the server process. Catch and log inside such code.

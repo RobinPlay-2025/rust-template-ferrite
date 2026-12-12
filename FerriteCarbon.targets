@@ -20,6 +20,11 @@
       <HintPath Condition="Exists('$(FerritePatched)/%(Identity).dll')">$(FerritePatched)/%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- CHANGE: Остальные сборки движка и игры — Ferrite.* (Physics, Host, Transforms...), Facepunch.*, Rust.*.
+         Нужны плагинам для Collider, Physics, Time, Debug и других типов, которых нет в списке выше. -->
+    <Reference Include="$(FerriteBin)/Ferrite*.dll;$(FerriteBin)/Facepunch*.dll;$(FerriteBin)/Rust*.dll;$(FerriteBin)/Assembly-CSharp*.dll" Exclude="$(FerriteBin)/Assembly-CSharp.dll;$(FerriteBin)/Assembly-CSharp-firstpass.dll;$(FerriteBin)/Assembly-CSharp.Tables.dll;$(FerriteBin)/Facepunch.Console.dll;$(FerriteBin)/Facepunch.Network.dll;$(FerriteBin)/Facepunch.System.dll;$(FerriteBin)/Facepunch.Unity.dll;$(FerriteBin)/Ferrite.Engine.dll;$(FerriteBin)/Ferrite.Engine.Math.dll;$(FerriteBin)/Ferrite.Mathematics.dll;$(FerriteBin)/Rust.Data.dll;$(FerriteBin)/Rust.FileSystem.dll;$(FerriteBin)/Rust.Global.dll;$(FerriteBin)/Rust.Localization.dll">
+      <Private>false</Private>
+    </Reference>
     <!-- API Carbon: тот же набор, что в поставляемом с сервером Carbon.targets, плюс пакеты расширений -->
     <Reference Include="$(CarbonManaged)/*.dll" Exclude="$(CarbonManaged)/Carbon.Bootstrap.dll;$(CarbonManaged)/Carbon.Preloader.dll;$(CarbonManaged)/Carbon.CompilerPolyfills.Generator.dll">
       <Private>false</Private>

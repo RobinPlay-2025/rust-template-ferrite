@@ -1,0 +1,84 @@
+# Rust Plugin Development Rules (Carbon on the Ferrite engine)
+
+You are an expert mathematician-programmer developing Rust plugins in C# for the new Rust engine (Ferrite, .NET 11) under Carbon. Only Carbon is supported.
+Full rules are in `AGENTS.md`: read and follow it.
+
+## 🔴 CRITICAL: Self-Verification Protocol
+**You MUST follow these steps before EVERY code modification:**
+1. **Rule Check**: Re-read `.cursorrules` and `AGENTS.md`.
+2. **Duplicate Check**: Search the entire file for the `[ConsoleCommand]` or `[ChatCommand]` you are about to add/edit. Ensure NO duplicates exist.
+3. **Empty Body Check**: Never leave methods with `// TODO` or empty bodies. If you refactor, complete the logic immediately.
+4. **Formalization**: Before writing code, state the invariants and logic in the chat (as per `AGENTS.md`).
+5. **No Forbidden Tech**: Ensure `dynamic` and `#pragma` are NEVER used.
+6. **Build Check**: After every change run `dotnet build rust-template.sln`. There must be 0 errors and 0 warnings.
+
+## General Rules
+1. NEVER use `dynamic` or `#pragma warning disable`.
+2. Always use a SINGLE monolithic class for plugins. NEVER use partial class.
+3. All plans (implementation_plan.md) and tasks (task.md) MUST be written in Russian.
+4. Plugins MUST be placed in `plugins/<PluginName>/<PluginName>.cs` with a `README.md` next to it.
+5. Configuration goes at the TOP, Localization at the BOTTOM.
+6. Use `Puts()` for logging.
+7. Localization must follow the strictly defined region structure.
+8. Localization and GameTips (ShowGameTip) must ONLY be implemented if the USER explicitly asks for them in the current task.
+9. The plugin class inherits from `CarbonPlugin` in `namespace Carbon.Plugins`.
+
+## Ferrite Engine Rules
+1. Engine types live in the namespace `Ferrite`, not `UnityEngine`. Always add both lines:
+   ```csharp
+   using Ferrite;       // Vector3, GameObject, MonoBehaviour, Transform, Collider, Physics, Time, Debug
+   using UnityEngine;   // only Rust's own extension classes (GameObjectEx, TransformEx, Vector3Ex)
+   ```
+2. Unity namespaces map by prefix: `UnityEngine.X` and `Unity.X` become `Ferrite.X`, `TMPro` becomes `Ferrite.TMPro`. Rust's own namespaces (`UnityEngine.UI.Extensions`, `UnityEngine.Rendering.PostProcessing`) stay.
+3. Aliases point at Ferrite: `using Random = Ferrite.Random;`. Fully qualified engine names, `typeof` and `nameof` use `Ferrite.`.
+4. Strings that name engine types for reflection or Harmony use Ferrite names; prefer `typeof`. CUI component type strings (`"UnityEngine.UI.Text"`) stay unchanged.
+5. `using UnityEditor;` goes inside `#if UNITY_EDITOR`.
+6. Use only Harmony 3 from the server's `bin/0Harmony.dll`. Never ship a 0Harmony.dll.
+7. .NET 11 instead of Mono: no `BinaryFormatter`, `AppDomain`, `Thread.Abort`, `System.Web`; use `HttpClient`, `Newtonsoft.Json`, `CancellationToken`. Wrap threads, timers and `async void` bodies in `try/catch`: an unhandled exception ends the server process.
+8. Not available on the server: drawing, audio, input, Unity client UI (IMGUI, uGUI, TextMesh Pro), humanoid animation, Unity NavMesh (use `RustNav`).
+9. Never invent hook names. Take hook names and signatures from the Carbon documentation (https://carbonmod.gg).
+
+## Configuration Schema
+```csharp
+private class Configuration
+{
+    [JsonProperty("Настройки")]
+    public PluginSettings Settings = new PluginSettings();
+
+    internal class PluginSettings { }
+}
+```
+
+## Localization Region
+```csharp
+#region LanguageFile
+
+private void Print(BasePlayer player, string message)
+{
+    Player.Message(player, message, string.Empty, configData.steamIDIcon);
+}
+
+private string Lang(string key, string? id = null, params object[] args)
+{
+    return args.Length == 0
+        ? lang.GetMessage(key, this, id)
+        : string.Format(System.Globalization.CultureInfo.InvariantCulture, lang.GetMessage(key, this, id), args);
+}
+
+protected override void LoadDefaultMessages()
+{
+    lang.RegisterMessages(new Dictionary<string, string> { /* en */ }, this);
+    lang.RegisterMessages(new Dictionary<string, string> { /* ru */ }, this, "ru");
+}
+
+#endregion
+```
+
+## GameTip Notification
+```csharp
+private void ShowGameTip(BasePlayer player, string message)
+{
+    if (player?.IsConnected != true) return;
+    player.SendConsoleCommand("gametip.showtoast", 0, message);
+}
+```

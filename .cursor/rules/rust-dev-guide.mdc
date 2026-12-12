@@ -1,0 +1,45 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# Rust Plugin Development Guide (Carbon, Ferrite engine)
+
+This rule describes the **full development workflow** for creating production-ready plugins for Rust's new engine using an AI agent.
+
+## Step 1: Gather Complete Requirements (ТЗ)
+
+- Always begin with full collection of technical requirements from the user.
+- Ask clarifying questions to cover edge cases, command structure, configuration behavior, and player interaction.
+- Log assumptions and validate intent before coding anything.
+- Search the project for related plugins and reusable patterns before writing new code.
+
+## Step 2: Scaffold Plugin Folder and Metadata
+
+- Create `plugins/<PluginName>/` using the plugin's internal name.
+- **Always** generate a `README.md` file as the first file with the purpose, permissions, commands, configuration layout and assumptions.
+- The `README.md` must be shown to the user and explicitly confirmed **before any code is written**.
+
+## Step 3: Plan, Implement, and Validate
+
+- Break the plugin into task steps and follow `AGENTS.md` (Ferrite engine rules, configuration and localization structure).
+- Follow the working example `plugins/FerriteExample/FerriteExample.cs`.
+- Never reinvent what can be safely reused.
+
+## Step 4: Compile and Fix Every Error
+
+- Run `dotnet build rust-template.sln` **after every significant change**.
+- You MUST fix all compiler errors and warnings — there is no "partial implementation" allowed.
+- Repeat this cycle until zero errors and zero warnings remain.
+
+## Step 5: Final Testing and Runtime Diagnostics
+
+- The user installs the `.cs` file into `carbon/plugins` of the server; Carbon compiles it on load.
+- If the user reports runtime exceptions after installation, add detailed log messages (`Puts(...)`) to suspected lines and use the logs to improve stability.
+
+## Summary
+
+- This process is **non-negotiable**.
+- Your job is to deliver fully working, documented, and testable plugin logic — not fragments or ideas.
+
+> Failure to complete any of the steps above constitutes an incomplete plugin.

@@ -1,0 +1,38 @@
+---
+description: Enforce analyzer compliance and hook validation in Rust plugins
+globs: ["*.cs"]
+alwaysApply: true
+---
+
+# C# Analyzer Compliance
+
+- All code MUST follow Microsoft's official C# coding standards.
+- You MUST fix all diagnostics from:
+  - `dotnet build rust-template.sln`
+  - IDE analyzers (CAxxxx, CSxxxx, IDExxxx)
+- Suppressions like `#pragma warning disable` are forbidden.
+
+❌ Never allowed:
+```csharp
+#pragma warning disable CS8618
+#pragma warning disable IDE0051
+```
+
+Fix issues properly instead — rewrite logic, initialize values, or redesign features.
+
+---
+
+# Hook Validation
+
+- All hooks MUST match exact Carbon hook names and signatures (case-sensitive).
+- ALWAYS validate via the Carbon documentation (https://carbonmod.gg) and existing plugins in the project.
+- NEVER invent or guess hook names. Invalid hooks silently fail: the code compiles, but the hook is never called.
+
+---
+
+# Ferrite Engine Types
+
+- Engine types are in the namespace `Ferrite`. Never write `UnityEngine.Vector3` or `UnityEngine.GameObject`.
+- Keep `using UnityEngine;` only for Rust's own extension classes (`GameObjectEx`, `TransformEx`, `Vector3Ex`).
+
+> Fix analyzers. Validate hooks. No suppressions. No guesses.

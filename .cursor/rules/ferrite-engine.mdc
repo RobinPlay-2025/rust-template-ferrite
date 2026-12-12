@@ -1,0 +1,21 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# Ferrite Engine Rules
+
+The plugin targets Rust's new engine (Ferrite, .NET 11) under Carbon. The full rules are in `AGENTS.md`, section «ПРАВИЛА НОВОГО ДВИЖКА (FERRITE)». Summary:
+
+- Engine types live in the namespace `Ferrite`, not `UnityEngine`. Always add both lines:
+  ```csharp
+  using Ferrite;       // Vector3, GameObject, MonoBehaviour, Transform, Collider, Physics, Time, Debug
+  using UnityEngine;   // only Rust's own extension classes (GameObjectEx, TransformEx, Vector3Ex)
+  ```
+- Unity namespaces map by prefix: `UnityEngine.X` and `Unity.X` become `Ferrite.X`, `TMPro` becomes `Ferrite.TMPro`. Rust's own namespaces (`UnityEngine.UI.Extensions`, `UnityEngine.Rendering.PostProcessing`) stay.
+- Aliases point at Ferrite (`using Random = Ferrite.Random;`). Fully qualified engine names, `typeof` and `nameof` use `Ferrite.`.
+- Strings that name engine types for reflection or Harmony use Ferrite names; prefer `typeof`. CUI component type strings (`"UnityEngine.UI.Text"`) stay unchanged: the game client reads them.
+- `using UnityEditor;` goes inside `#if UNITY_EDITOR`.
+- Use only Harmony 3 from the server's `bin/0Harmony.dll`. Never ship a 0Harmony.dll.
+- .NET 11 instead of Mono: no `BinaryFormatter`, `AppDomain`, `Thread.Abort`, `System.Web`. Use `HttpClient`, `Newtonsoft.Json`, `CancellationToken`. Wrap threads, timers and `async void` bodies in `try/catch`: an unhandled exception ends the server process.
+- Not available on the server: drawing, audio, input, Unity client UI (IMGUI, uGUI, TextMesh Pro), humanoid animation, Unity NavMesh (use `RustNav`).
