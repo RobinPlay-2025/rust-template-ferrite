@@ -7,7 +7,7 @@
   "carbon": {
     "tag": "rustbeta_staging_ferrite_build",
     "asset": "Carbon.Windows.Debug.Ferrite.zip",
-    "sha256": "3430c825469994186c99a828f62bcefb0c6146be5a8156b9976115f1e0b0776a",
-    "version": "3.3.1571-Debug+fcb266abf11536a4f781687ca3249fefce54ff01"
+    "sha256": "eb60ed5039dc202626a06989e3f4be32dd1e752231e9931297c58124df3f7d27",
+    "version": "3.3.1573-Debug+bb8f5a16dd7f33b23e209ac75d12da1a304eba67"
   }
 }
