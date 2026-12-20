@@ -2,12 +2,12 @@
   "steam": {
     "appId": 258550,
     "branch": "new-engine",
-    "buildId": "27389439"
+    "buildId": "27502332"
   },
   "carbon": {
     "tag": "rustbeta_staging_ferrite_build",
     "asset": "Carbon.Windows.Debug.Ferrite.zip",
-    "sha256": "5273e8693d534a44f43e724e2b13f9cb76fe53e656d0f485628eb4b30c03da05",
-    "version": "3.3.1575-Debug+8c75dac8e2f1756082694641bb3056a2462469a7"
+    "sha256": "3d188151093e8e75da52846a704a7d681f36dd8143c91c37365df38ff883071e",
+    "version": "3.3.1587-Debug+cf8224a24470e61b814f7e046b0f86671de706c9"
   }
 }
