@@ -26,6 +26,12 @@
      * Влево/вправо
    - СТРОГОЕ ПРЕДПИСАНИЕ: Агенту КАТЕГОРИЧЕСКИ ЗАПРЕЩАЕТСЯ писать значения в виде цифр (цвета, размеры, отступы, прозрачности) напрямую в код метода отрисовки (например, `new CuiRectTransformComponent { OffsetMin = "10 -20" }`). КАЖДАЯ такая цифра ДОЛЖНА ссылаться на переменную конфигурации (например, `OffsetMin = $"{cfg.PaddingX} {cfg.OffsetY}"`). За нарушение этого правила агент будет наказан. Каждая новая панель = новый класс настроек.
 9) Не запускать команды, которые открывают окна подтверждения в IDE. Проверка одна: `dotnet build rust-template.sln` — ошибок и предупреждений быть не должно.
+10) ОБЛАСТЬ РАБОТЫ АГЕНТА — ТОЛЬКО ЗАДАННЫЕ ПЛАГИНЫ:
+   - Агент правит ТОЛЬКО плагины, названные пользователем в текущей задаче (файл `.cs` и его `README.md` в `plugins/<Имя>/`).
+   - КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО исправлять, рефакторить, «улучшать» или применять правила движка к любым другим плагинам, файлам шаблона или проектам, которых пользователь НЕ упоминал, — даже если сборка всего решения показывает в них ошибки.
+   - Ошибки сборки в чужих плагинах: СОБРАТЬ список (файл, строка, текст ошибки), СООБЩИТЬ пользователю краткой сводкой и ЖДАТЬ явного указания, какие плагины чинить.
+   - Проверка сборки выполняется всегда, но её результат оценивается по плагинам из задачи: в них ошибок быть не должно.
+   - Исключение: если ошибка в чужом плагине физически блокирует компиляцию решения целиком (MSBuild не выдаёт результат по нужному плагину), разрешается минимальная правка, делающая сборку проходимой, с обязательным отчётом пользователю.
 
 ЦЕЛЕВАЯ ПЛАТФОРМА:
 - Сервер Rust ветки `new-engine` (в файлах сервера движок называется Ferrite), среда выполнения .NET 11.
@@ -37,13 +43,14 @@
 Эти правила взяты из анализаторов Ferrite ModFix, которые сервер применяет к исходникам плагинов при загрузке. Плагин должен быть написан правильно сразу, а не рассчитывать на автоматическое исправление.
 
 1) ТИПЫ ДВИЖКА ЛЕЖАТ В ПРОСТРАНСТВЕ ИМЁН `Ferrite`, а не в `UnityEngine`.
-   `Vector3`, `Quaternion`, `GameObject`, `Component`, `Behaviour`, `MonoBehaviour`, `Transform`, `Collider`, `Physics`, `LayerMask`, `Time`, `Debug` — все они `Ferrite.X`.
+   `Vector3`, `Quaternion`, `GameObject`, `Component`, `Behaviour`, `MonoBehaviour`, `Transform`, `Collider`, `Physics`, `LayerMask`, `Time`, `Debug`, `Object`, `Random`, `Mathf`, `TextAnchor`, `Color`, `Color32`, `ColorUtility` — все они `Ferrite.X`.
    Подключай всегда обе строки:
    ```cs
    using Ferrite;       // типы движка
    using UnityEngine;   // осталось только для собственных классов-расширений Rust
    ```
    Игровые типы Rust (`BasePlayer`, `BaseNetworkable`, `Item`, `CombatEntity` и другие) остались без пространства имён.
+   Проверенные места типов (по сборкам снимка): `Ferrite.Mathf`, `Ferrite.Random`, `Ferrite.Color`, `Ferrite.Color32`, `Ferrite.ColorUtility`, `Ferrite.Vector3` — `bin/Ferrite.Engine.Math.dll`; `Ferrite.Object` — `bin/Ferrite.Engine.dll`; `Ferrite.TextAnchor` — `bin/Ferrite.Stubs.dll`; `Ferrite.UI.ScrollRect` — `bin/Ferrite.Stubs.UGui.dll`. При сомнениях проверять по DLL, а не угадывать.
 
 2) ПРОСТРАНСТВА ИМЁН UNITY МЕНЯЮТСЯ ПО ПРЕФИКСУ: `UnityEngine.X` и `Unity.X` становятся `Ferrite.X`, `TMPro` становится `Ferrite.TMPro`.
    Примеры: `UnityEngine.UI` → `Ferrite.UI`, `UnityEngine.Rendering` → `Ferrite.Rendering`, `Unity.Mathematics` → `Ferrite.Mathematics`, `Unity.Jobs` → `Ferrite.Jobs`.
