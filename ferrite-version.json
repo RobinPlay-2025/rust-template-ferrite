@@ -1,17 +1,13 @@
 {
-    "steam":  {
-                  "appId":  258550,
-                  "branch":  "new-engine",
-                  "buildId":  "27502332"
-              },
-    "carbon":  {
-                   "tag":  "rustbeta_staging_ferrite_build",
-                   "asset":  "Carbon.Windows.Debug.Ferrite.zip",
-                   "sha256":  "919d885136e22ed6e607b7c450b5fcc6d8988cbc38b2e1c4332fa953761be8bd",
-                   "version":  "3.3.1588-Debug+cf8224a24470e61b814f7e046b0f86671de706c9"
-               },
-    "oxide":  {
-                  "url":  "https://downloads.oxidemod.com/artifacts/Oxide.Rust/ferrite/Oxide.Rust.zip",
-                  "version":  "2.0.8157-ferrite+02a4ffe2a0a20141d7e25c48604f63af0576931d"
-              }
+  "steam": {
+    "appId": 258550,
+    "branch": "new-engine",
+    "buildId": "27502332"
+  },
+  "carbon": {
+    "tag": "edge_ferrite_build",
+    "asset": "Carbon.Windows.Debug.Ferrite.zip",
+    "sha256": "7a278bc24372da910f28c10ada2e60d8a66aa32a65743174cce7018da8ab93e0",
+    "version": "3.1.1338-Debug+04cc7f1edf548e77d04a99e26b7d9d84a4a9a57d"
+  }
 }
