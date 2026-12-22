@@ -3,6 +3,40 @@
 #
 # Works like update.ps1 in rust-template: run UpdateFerrite.bat, it downloads the fresh template
 # from GitHub and overwrites the system files. The plugins folder is never touched.
+# CHANGE: like the original updater, the framework (Oxide or Carbon) can be picked interactively
+# or passed as -Framework; the choice is synced to .vscode/settings.json and FerriteFramework.props.
+
+param (
+    [Parameter(Mandatory=$false)]
+    [ValidateSet("Oxide", "Carbon", "Ask")]
+    [string]$Framework = "Ask"
+)
+
+if ($Framework -eq "Ask") {
+    Write-Host "==========================================" -ForegroundColor Cyan
+    Write-Host "   SELECT FRAMEWORK TO UPDATE" -ForegroundColor Cyan
+    Write-Host "==========================================" -ForegroundColor Cyan
+    Write-Host "1. Oxide" -ForegroundColor White
+    Write-Host "2. Carbon (Default)" -ForegroundColor White
+    Write-Host ""
+    $choice = Read-Host "Choose option [1-2]"
+    if ($choice -eq "1") { $Framework = "Oxide" }
+    else { $Framework = "Carbon" }
+}
+
+# --- Automatic VS Code Setting Update ---
+# CHANGE: runs for both interactive and explicit (-Framework Oxide|Carbon) invocation.
+$SettingsPath = Join-Path $PSScriptRoot ".vscode/settings.json"
+if (Test-Path $SettingsPath) {
+    try {
+        $json = Get-Content $SettingsPath -Raw | ConvertFrom-Json
+        $json.'dotnet.defaultSolutionConfiguration' = "Ferrite$Framework|Any CPU"
+        $json | ConvertTo-Json -Depth 100 | Set-Content $SettingsPath
+        Write-Host "--- VS Code configuration set to: Ferrite$Framework|Any CPU ---" -ForegroundColor Green
+    } catch {
+        Write-Warning "Could not update .vscode/settings.json: $_"
+    }
+}
 
 $Repository = 'https://github.com/RobinPlay-2025/rust-template-ferrite.git'
 
@@ -10,7 +44,7 @@ function Write-Header($text) {
     Write-Host "`n>>> $text <<<`n" -ForegroundColor Yellow
 }
 
-Write-Header "STARTING SYSTEM UPDATE (Ferrite, Carbon)"
+Write-Header "STARTING SYSTEM UPDATE (Framework: $Framework)"
 
 if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.git'))) {
     Write-Host "!!! ERROR: This folder is not a clone of the template !!!" -ForegroundColor Red
@@ -53,9 +87,11 @@ if ($LASTEXITCODE -ne 0) {
 # CHANGE: .rust-analyzer there), project files and the updater itself.
 # CHANGE: the plugins folder, editor settings (.vscode), README and LICENSE are not in the list,
 # CHANGE: so they are never overwritten.
+# CHANGE: oxide/.oxide, FerriteOxide.targets and FerriteFramework.props serve the Oxide configuration.
 $SystemPaths = @(
     "bin",
     "carbon/managed",
+    "oxide/.oxide",
     "ferrite-version.json",
     ".github",
     ".gitattributes",
@@ -70,6 +106,8 @@ $SystemPaths = @(
     "rust-template.sln",
     "rust.template.csproj",
     "FerriteCarbon.targets",
+    "FerriteOxide.targets",
+    "FerriteFramework.props",
     "global.json",
     "UpdateFerrite.bat",
     "UpdateFerrite.ps1"
@@ -108,9 +146,9 @@ foreach ($file in $allFiles) {
 # CHANGE: a wildcard, so an old file would keep being compiled. The plugins folder is not touched here.
 Write-Host "--- Step 3: Removing outdated libraries ---" -ForegroundColor Magenta
 
-$templateLibraries = git ls-tree -r --name-only FETCH_HEAD -- bin carbon/managed
+$templateLibraries = git ls-tree -r --name-only FETCH_HEAD -- bin carbon/managed oxide/.oxide
 $removedCount = 0
-foreach ($file in (git ls-files -- bin carbon/managed)) {
+foreach ($file in (git ls-files -- bin carbon/managed oxide/.oxide)) {
     if ($templateLibraries -notcontains $file) {
         git rm --quiet --force -- $file 2>$null
         $removedCount++
@@ -118,6 +156,34 @@ foreach ($file in (git ls-files -- bin carbon/managed)) {
     }
 }
 Write-Host "Outdated libraries removed: $removedCount"
+
+# CHANGE: Sync the default configuration with the picked framework.
+# CHANGE: Step 2 overwrites csproj/props from the repository, so this runs strictly after it.
+# CHANGE: Without this IDE compilation and `dotnet build` without -p:Configuration used the
+# CHANGE: hardcoded default and gave false CS0246/CS0103 errors for plugins of the other framework.
+$CsprojPath = Join-Path $PSScriptRoot "rust.template.csproj"
+if (Test-Path $CsprojPath) {
+    try {
+        $csprojContent = Get-Content $CsprojPath -Raw
+        $csprojContent = $csprojContent -replace "<FerriteFramework>(Oxide|Carbon)</FerriteFramework>", "<FerriteFramework>$Framework</FerriteFramework>"
+        Set-Content $CsprojPath $csprojContent -NoNewline
+        Write-Host "--- Default framework set to: $Framework ---" -ForegroundColor Green
+    } catch {
+        Write-Warning "Could not update rust.template.csproj: $_"
+    }
+}
+
+$FrameworkPropsPath = Join-Path $PSScriptRoot "FerriteFramework.props"
+if (Test-Path $FrameworkPropsPath) {
+    try {
+        $propsContent = Get-Content $FrameworkPropsPath -Raw
+        $propsContent = $propsContent -replace "<FerriteFramework>(Oxide|Carbon)</FerriteFramework>", "<FerriteFramework>$Framework</FerriteFramework>"
+        Set-Content $FrameworkPropsPath $propsContent -NoNewline
+        Write-Host "--- FerriteFramework.props set to: $Framework ---" -ForegroundColor Green
+    } catch {
+        Write-Warning "Could not update FerriteFramework.props: $_"
+    }
+}
 
 Write-Header "DONE! UPDATE COMPLETE (100%)"
 Write-Host "Total $totalFiles files processed. Your plugins folder is safe." -ForegroundColor Green
@@ -127,6 +193,9 @@ if (Test-Path $versionFile) {
     try {
         $version = Get-Content $versionFile -Raw | ConvertFrom-Json
         Write-Host "Rust build $($version.steam.buildId), Carbon $($version.carbon.version)." -ForegroundColor Green
+        if ($version.oxide) {
+            Write-Host "Oxide $($version.oxide.version)." -ForegroundColor Green
+        }
     } catch {
         Write-Warning "Could not read ferrite-version.json: $_"
     }

@@ -1,18 +1,42 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <!-- CHANGE: Один профиль сборки под Ferrite. Debug и Release больше не выбирают фреймворк. -->
-    <Configurations>FerriteCarbon</Configurations>
+    <!-- CHANGE: Две конфигурации под Ferrite: FerriteCarbon (по умолчанию) и FerriteOxide.
+         Выбор синхронизируется с .vscode/settings.json скриптом UpdateFerrite.ps1. -->
+    <Configurations>FerriteCarbon;FerriteOxide</Configurations>
     <!-- CHANGE: Символы заданы как в настройках компилятора сервера. -->
-    <DefineConstants>$(DefineConstants);CARBON;RUST</DefineConstants>
+    <DefineConstants>$(DefineConstants);RUST</DefineConstants>
     <!-- CHANGE: Компилируются только исходники плагинов из plugins/. -->
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <OutputPath>artifacts/$(Configuration)/</OutputPath>
   </PropertyGroup>
 
+  <!-- CHANGE: Дефолтная конфигурация — FerriteCarbon, как в оригинальном шаблоне (Carbon). -->
+  <PropertyGroup Condition="'$(Configuration)' == ''">
+    <Configuration>FerriteCarbon</Configuration>
+  </PropertyGroup>
+
+  <!-- CHANGE: dotnet build без явной конфигурации приходит с Configuration=Debug/Release —
+       отображаем их на активный фреймворк: свойство FerriteFramework задаёт UpdateFerrite.ps1
+       (через .vscode/settings.json и FerriteFramework.props), по умолчанию Carbon. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' Or '$(Configuration)' == 'Release'">
+    <Configuration Condition="'$(FerriteFramework)' == 'Oxide'">FerriteOxide</Configuration>
+    <Configuration Condition="'$(FerriteFramework)' != 'Oxide'">FerriteCarbon</Configuration>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'FerriteOxide'">
+    <DefineConstants>$(DefineConstants);OXIDE</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'FerriteCarbon'">
+    <DefineConstants>$(DefineConstants);CARBON</DefineConstants>
+  </PropertyGroup>
+
   <!-- CHANGE: Локальный путь к установленному серверу имеет приоритет над снимком ссылок в репозитории. -->
   <Import Project="RustServer.local.props" Condition="'$(RustServerPath)' == '' And Exists('RustServer.local.props')" />
-  <Import Project="FerriteCarbon.targets" />
+  <Import Project="FerriteFramework.props" />
+  <Import Project="FerriteCarbon.targets" Condition="'$(Configuration)' == 'FerriteCarbon'" />
+  <Import Project="FerriteOxide.targets" Condition="'$(Configuration)' == 'FerriteOxide'" />
 
   <ItemGroup>
     <Compile Include="plugins/**/*.cs" />

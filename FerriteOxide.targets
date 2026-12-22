@@ -1,0 +1,54 @@
+<Project>
+  <!-- CHANGE: Ссылки для конфигурации FerriteOxide. Игровые сборки берутся из bin/ (тот же снимок,
+       что и для Carbon), API Oxide — из oxide/.oxide/ в раскладке Ferrite-сервера с Oxide.
+       Снимок обновляется tools/sync-oxide-references.ps1; свойство RustServerPath переключает
+       на любую другую установку: `dotnet build -p:RustServerPath=...` или RustServer.local.props. -->
+  <PropertyGroup>
+    <FerriteRoot Condition="'$(RustServerPath)' != ''">$([MSBuild]::EnsureTrailingSlash('$(RustServerPath)'))</FerriteRoot>
+    <FerriteRoot Condition="'$(RustServerPath)' == ''">$(MSBuildThisFileDirectory)</FerriteRoot>
+    <FerriteBin>$(FerriteRoot)bin</FerriteBin>
+    <OxideManaged>$(FerriteRoot)oxide/.oxide</OxideManaged>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(FerriteBin)/Assembly-CSharp.dll')">
+    <!-- Игровые сборки Ferrite: тот же список, что в FerriteCarbon.targets -->
+    <Reference Include="Assembly-CSharp;Assembly-CSharp-firstpass;Assembly-CSharp.Tables;Facepunch.Console;Facepunch.Network;Facepunch.System;Facepunch.Unity;Ferrite.Engine;Ferrite.Engine.Math;Ferrite.Mathematics;Rust.Data;Rust.FileSystem;Rust.Global;Rust.Localization;0Harmony;Newtonsoft.Json">
+      <HintPath>$(FerriteBin)/%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Остальные сборки движка и игры — Ferrite.* (Physics, Host, Transforms...), Facepunch.*, Rust.* -->
+    <Reference Include="$(FerriteBin)/Ferrite*.dll;$(FerriteBin)/Facepunch*.dll;$(FerriteBin)/Rust*.dll;$(FerriteBin)/Assembly-CSharp*.dll" Exclude="$(FerriteBin)/Assembly-CSharp.dll;$(FerriteBin)/Assembly-CSharp-firstpass.dll;$(FerriteBin)/Assembly-CSharp.Tables.dll;$(FerriteBin)/Facepunch.Console.dll;$(FerriteBin)/Facepunch.Network.dll;$(FerriteBin)/Facepunch.System.dll;$(FerriteBin)/Facepunch.Unity.dll;$(FerriteBin)/Ferrite.Engine.dll;$(FerriteBin)/Ferrite.Engine.Math.dll;$(FerriteBin)/Ferrite.Mathematics.dll;$(FerriteBin)/Rust.Data.dll;$(FerriteBin)/Rust.FileSystem.dll;$(FerriteBin)/Rust.Global.dll;$(FerriteBin)/Rust.Localization.dll">
+      <Private>false</Private>
+    </Reference>
+    <!-- API Oxide (Ferrite-сборка): ядро, компилятор плагинов и общие библиотеки из oxide/.oxide/ -->
+    <Reference Include="Oxide.Core;Oxide.Rust;Oxide.Common;Oxide.CSharp;Oxide.References;Oxide.MySql;Oxide.SQLite;Oxide.Ferrite">
+      <HintPath>$(OxideManaged)/%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- CHANGE: Oxide.References дублирует типы Newtonsoft.Json — изолируем через псевдоним (CS0433) -->
+    <Reference Include="Oxide.References">
+      <HintPath>$(OxideManaged)/Oxide.References.dll</HintPath>
+      <Aliases>oxide_ref</Aliases>
+      <Private>false</Private>
+    </Reference>
+    <!-- Библиотеки, которых нет в снимке bin/, подключаются из oxide/.oxide/ по необходимости -->
+    <_OxideLib Include="JetBrains.Annotations;protobuf-net;protobuf-net.Core;websocket-sharp;System.Data.SQLite" />
+  </ItemGroup>
+
+  <!-- CHANGE: Библиотеки, которых нет в установке, пропускаются без предупреждений MSB3243. Пакетные
+       метаданные %(Identity) разрешены в условиях только внутри target. -->
+  <Target Name="FerriteOxideAddLibraryReferences" BeforeTargets="ResolveAssemblyReferences" Condition="'@(_OxideLib)' != ''">
+    <ItemGroup>
+      <Reference Include="@(_OxideLib)" Condition="Exists('$(OxideManaged)/%(_OxideLib.Identity).dll')">
+        <HintPath>$(OxideManaged)/%(_OxideLib.Identity).dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="ValidateFerriteOxideInstallation" BeforeTargets="ResolveAssemblyReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(RustServerPath)' != '' And !Exists('$(FerriteBin)/ferrite-server.runtimeconfig.json')" Text="RustServerPath '$(RustServerPath)' is not a Ferrite server installation: bin/ferrite-server.runtimeconfig.json is missing." />
+    <Error Condition="'$(RustServerPath)' != '' And !Exists('$(OxideManaged)/Oxide.Core.dll')" Text="RustServerPath '$(RustServerPath)' has no Oxide: oxide/.oxide/Oxide.Core.dll is missing. Install Oxide with tools/install-oxide-ferrite.ps1." />
+    <Error Condition="'$(RustServerPath)' == '' And (!Exists('$(FerriteBin)/Assembly-CSharp.dll') Or !Exists('$(OxideManaged)/Oxide.Core.dll'))" Text="Reference assemblies are missing in the repository snapshot (bin/Assembly-CSharp.dll and oxide/.oxide/Oxide.Core.dll). Run tools/install-oxide-ferrite.ps1 and tools/sync-oxide-references.ps1, or pass -p:RustServerPath with the path to a Ferrite server that has Oxide." />
+  </Target>
+</Project>

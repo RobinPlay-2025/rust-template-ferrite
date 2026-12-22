@@ -1,9 +1,10 @@
-# 🧩 Шаблон плагина Rust для Carbon на движке Ferrite
+# 🧩 Шаблон плагина Rust для Carbon и Oxide на движке Ferrite
 
 > ⚠️ Для работы нужны [Git](https://gitforwindows.org) 🔧 и .NET SDK 11. Версия SDK закреплена в `global.json`.
 
-Готовый шаблон для разработки плагинов Rust на новом движке игры под Carbon.
-Все нужные библиотеки уже лежат в репозитории: игровые 🎮 — в `bin/`, библиотеки Carbon — в `carbon/managed/`.
+Готовый шаблон для разработки плагинов Rust на новом движке игры под Carbon или Oxide.
+Все нужные библиотеки уже лежат в репозитории: игровые 🎮 — в `bin/`, библиотеки Carbon — в `carbon/managed/`,
+библиотеки Oxide — в `oxide/.oxide/`.
 Устанавливать сервер для разработки не нужно.
 
 Это движок, который Facepunch в своих постах называет [Rust Engine](https://rust.facepunch.com/news/skin-deep):
@@ -66,11 +67,26 @@ GitHub делает это сам, раз в 6 часов. ⏰ Он провер
 | 🤖 `AGENTS.md` | Правила для ИИ-агентов: как писать плагины под новый движок |
 | 🎮 `bin/` | Игровые библиотеки Ferrite |
 | 🧩 `carbon/managed/` | Библиотеки Carbon |
-| ⚙️ `FerriteCarbon.targets` | Откуда сборка берёт библиотеки |
-| 🏷️ `ferrite-version.json` | Версии Rust и Carbon, библиотеки которых лежат в репозитории |
+| 🧱 `oxide/.oxide/` | Библиотеки Oxide для Ferrite (ветка `ferrite` с downloads.oxidemod.com) |
+| ⚙️ `FerriteCarbon.targets` / `FerriteOxide.targets` | Откуда сборка берёт библиотеки в каждой конфигурации |
+| 🏷️ `ferrite-version.json` | Версии Rust, Carbon и Oxide, библиотеки которых лежат в репозитории |
 | 🛠️ `tools/` | Скрипты проверки и обновления, ими пользуется автоматика на GitHub |
-| 🔄 `UpdateFerrite.bat` | Скачивает обновление шаблона с GitHub, папку `plugins/` не трогает |
+| 🔄 `UpdateFerrite.bat` | Скачивает обновление шаблона с GitHub и спрашивает фреймворк (Oxide / Carbon), папку `plugins/` не трогает |
 | 📦 `artifacts/` | Результат сборки |
+
+## 🧱 Конфигурации сборки
+
+| Конфигурация | Фреймворк | Символ | Библиотеки |
+|--------------|-----------|--------|------------|
+| `FerriteCarbon` | Carbon (по умолчанию) | `CARBON` | `bin/` + `carbon/managed/` |
+| `FerriteOxide` | Oxide | `OXIDE` | `bin/` + `oxide/.oxide/` |
+
+Выбор фреймворка — через `UpdateFerrite.bat` (или `UpdateFerrite.ps1 -Framework Oxide|Carbon`):
+он синхронизирует `.vscode/settings.json` и `FerriteFramework.props`, чтобы IDE и
+`dotnet build` без явной конфигурации собирали выбранный фреймворк.
+
+Установка Oxide на сервер: `tools/install-oxide-ferrite.ps1 -Destination <путь к серверу>`,
+снятие библиотек в репозиторий: `tools/sync-oxide-references.ps1 -ServerPath <путь к серверу>`.
 
 ## 🔌 Рекомендуемые расширения
 

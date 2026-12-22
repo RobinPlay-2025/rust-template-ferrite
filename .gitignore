@@ -24,3 +24,10 @@ artifacts/
 !/carbon/managed/*/*/
 /carbon/managed/*/*/**
 !/carbon/managed/*/*/*.dll
+
+# Oxide snapshot: only managed assemblies are tracked
+#   oxide/.oxide/*.dll (see tools/sync-oxide-references.ps1).
+/oxide/**
+!/oxide/
+!/oxide/.oxide/
+!/oxide/.oxide/*.dll

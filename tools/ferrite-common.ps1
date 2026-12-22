@@ -215,6 +215,17 @@ function Get-SteamManifestBuildId {
     }
 }
 
+function Get-OxideFerriteVersion {
+    param([Parameter(Mandatory = $true)][string]$ServerPath)
+    # Oxide for Ferrite ships oxide/.oxide/Oxide.Rust.dll with the full version
+    # ("2.0.8157-ferrite+<sha>") in ProductVersion.
+    $dll = Join-Path $ServerPath 'oxide/.oxide/Oxide.Rust.dll'
+    if (-not (Test-Path -LiteralPath $dll)) {
+        return 'unknown'
+    }
+    (Get-Item -LiteralPath $dll).VersionInfo.ProductVersion
+}
+
 function Get-FerriteLatest {
     param(
         [Parameter(Mandatory = $true)][string]$SteamCmdPath,

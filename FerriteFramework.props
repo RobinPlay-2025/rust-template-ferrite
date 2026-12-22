@@ -1,0 +1,7 @@
+<Project>
+  <!-- CHANGE: Активный фреймворк шаблона (Oxide или Carbon). Файл перезаписывается
+       UpdateFerrite.ps1 при выборе варианта; коммитить его изменение не обязательно. -->
+  <PropertyGroup Condition="'$(FerriteFramework)' == ''">
+    <FerriteFramework>Carbon</FerriteFramework>
+  </PropertyGroup>
+</Project>
