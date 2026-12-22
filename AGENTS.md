@@ -35,9 +35,9 @@
 
 ЦЕЛЕВАЯ ПЛАТФОРМА:
 - Сервер Rust ветки `new-engine` (в файлах сервера движок называется Ferrite), среда выполнения .NET 11.
-- Фреймворк — Carbon, класс плагина наследуется от `CarbonPlugin`.
-- Сборка — `net11.0`, символы компиляции `CARBON` и `RUST`.
-- Образец плагина: `plugins/FerriteExample/FerriteExample.cs`. Новый плагин начинается с этой структуры.
+- Фреймворк — Carbon или Oxide (выбирается `UpdateFerrite.bat`): Carbon — `CarbonPlugin` (`Carbon.Plugins`), Oxide — `RustPlugin` (`Oxide.Plugins`).
+- Сборка — `net11.0`, символы компиляции `CARBON`/`OXIDE` и `RUST`.
+- Образец структуры плагина — в конце этого файла. Новый плагин начинается с неё.
 
 ПРАВИЛА НОВОГО ДВИЖКА (FERRITE):
 Эти правила взяты из анализаторов Ferrite ModFix, которые сервер применяет к исходникам плагинов при загрузке. Плагин должен быть написан правильно сразу, а не рассчитывать на автоматическое исправление.
@@ -120,7 +120,7 @@
 - Агент самостоятельно исправляет ошибки и реализует функционал без ожидания подтверждения на каждый шаг.
 - После каждого изменения плагина запускать проверку сборки и исправлять все ошибки и предупреждения.
 
-Вот пример базовой структуры плагина (полный рабочий образец — `plugins/FerriteExample/FerriteExample.cs`):
+Вот пример базовой структуры плагина:
 ```cs
 using System.Collections.Generic;
 using Ferrite;
@@ -198,6 +198,6 @@ namespace Carbon.Plugins
 ```
 
 Ключевые отличия от старого шаблона:
-- Только Carbon: класс наследуется от `CarbonPlugin`, пространство имён `Carbon.Plugins`.
+- Carbon и Oxide: Carbon — `CarbonPlugin` (`Carbon.Plugins`), Oxide — `RustPlugin` (`Oxide.Plugins`); активный фреймворк выбирается `UpdateFerrite.bat`.
 - Всегда подключаются `using Ferrite;` и `using UnityEngine;`: типы движка — в `Ferrite`, собственные расширения Rust — в `UnityEngine`.
 - Сборка и проверка — одна команда `dotnet build rust-template.sln`.
