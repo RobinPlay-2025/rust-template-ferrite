@@ -5,9 +5,9 @@
     "buildId": "27502332"
   },
   "carbon": {
-    "tag": "rustbeta_staging_ferrite_build",
+    "tag": "staging_ferrite_build",
     "asset": "Carbon.Windows.Debug.Ferrite.zip",
-    "sha256": "cd45da2d9617dbe3fa99de8de3fdcfd8768e5276cb77ec053a2632dc51009c26",
-    "version": "3.3.1604-Debug+b309d036936372e8e9118cd444a36a7d5ad148a5"
+    "sha256": "2f16d44e1f73b66ff3adf32d6466f37a87b72c454186ada257a04d3d5b33b8f8",
+    "version": "3.3.1606-Debug+aa1aca1e3c6061d0d0dca44f408e0ff2f7c7317c"
   }
 }
