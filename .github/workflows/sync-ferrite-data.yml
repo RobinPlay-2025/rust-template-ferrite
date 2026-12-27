@@ -130,14 +130,16 @@ jobs:
 Синхронизированы новые сборки Rust (new-engine), Carbon и Oxide.
 
 Как получить обновление:
+
 • Уже установлен шаблон — запустить UpdateFerrite.bat (скачает новые библиотеки, папку plugins не трогает)
+
 • Новая установка:
-  git clone https://github.com/RobinPlay-2025/rust-template-ferrite.git
+
+git clone https://github.com/RobinPlay-2025/rust-template-ferrite.git
 '@
                 color = 3066993
                 fields = $fields
                 footer = @{ text = 'workflow: sync-ferrite-data' }
-                timestamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssK')
               }
             )
           } | ConvertTo-Json -Depth 10
