@@ -20,6 +20,7 @@ if (-not $VersionFile) {
 }
 
 $latest = Get-FerriteLatest -SteamCmdPath (Install-SteamCmd -Path $SteamCmdPath) -GitHubToken $GitHubToken
+$latest | Add-Member -MemberType NoteProperty -Name 'oxide' -Value (Get-OxideFerriteLatest)
 
 $current = $null
 if (Test-Path -LiteralPath $VersionFile) {
@@ -32,12 +33,18 @@ if (-not $changed) {
         $current.steam.buildId -ne $latest.steam.buildId -or
         $current.carbon.tag -ne $latest.carbon.tag -or
         $current.carbon.asset -ne $latest.carbon.asset -or
-        $current.carbon.sha256 -ne $latest.carbon.sha256
+        $current.carbon.sha256 -ne $latest.carbon.sha256 -or
+        -not $current.oxide -or
+        $current.oxide.etag -ne $latest.oxide.etag
 }
 
 $snapshot = 'missing'
 if ($current) {
-    $snapshot = "Rust $($current.steam.buildId), Carbon $($current.carbon.asset)"
+    $oxideSnapshot = 'n/a'
+    if ($current.oxide) {
+        $oxideSnapshot = $current.oxide.etag
+    }
+    $snapshot = "Rust $($current.steam.buildId), Carbon $($current.carbon.asset), Oxide $oxideSnapshot"
 }
 
 $lines = @(
@@ -48,6 +55,6 @@ if ($env:GITHUB_OUTPUT) {
     [IO.File]::AppendAllText($env:GITHUB_OUTPUT, (($lines -join "`n") + "`n"))
 }
 
-Write-Host "Latest:   Rust $($latest.steam.branch) $($latest.steam.buildId), Carbon $($latest.carbon.tag) $($latest.carbon.asset)"
+Write-Host "Latest:   Rust $($latest.steam.branch) $($latest.steam.buildId), Carbon $($latest.carbon.tag) $($latest.carbon.asset), Oxide $($latest.oxide.etag)"
 Write-Host "Snapshot: $snapshot"
 Write-Host "Changed:  $changed"

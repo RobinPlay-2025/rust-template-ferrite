@@ -64,6 +64,20 @@ jobs:
           LATEST: ${{ steps.check.outputs.latest }}
         run: ./tools/sync-ferrite-references.ps1 -ServerPath "${{ steps.drive.outputs.path }}" -LatestJson $env:LATEST
 
+      # Oxide for Ferrite синхронизируется вместе с Carbon, чтобы уведомления и ссылки
+      # покрывали оба фреймворка. Версия Oxide фиксируется в ferrite-version.json и
+      # попадает в Discord-уведомление наравне с Carbon.
+      - name: Install Oxide and sync its references
+        if: steps.check.outputs.changed == 'true'
+        env:
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: |
+          ./tools/install-oxide-ferrite.ps1 -Destination "${{ steps.drive.outputs.path }}"
+          ./tools/sync-oxide-references.ps1 -ServerPath "${{ steps.drive.outputs.path }}"
+          $latest = $env:LATEST | ConvertFrom-Json
+          $version = Get-Content -Raw ferrite-version.json | ConvertFrom-Json
+          Write-Host "Oxide latest ETag: $($latest.oxide.etag); synced version: $($version.oxide.version)"
+
       - name: Build the template
         if: steps.check.outputs.changed == 'true'
         run: dotnet build rust-template.sln
@@ -74,7 +88,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           # Only the reference snapshot is staged. This workflow never commits plugin sources.
-          git add -- bin carbon ferrite-version.json
+          git add -- bin carbon oxide ferrite-version.json
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
             Write-Host 'References are up to date.'
@@ -85,3 +99,46 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git push
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # CHANGE: уведомление в Discord через секрет DISCORD_WEBHOOK; шаг внутри sync-workflow,
+      # потому что push от GITHUB_TOKEN не триггерит другие workflows (защита GitHub от рекурсии).
+      - name: Notify Discord
+        if: steps.check.outputs.changed == 'true'
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WEBHOOK)) {
+            Write-Host '::notice::DISCORD_WEBHOOK is not set; skipping Discord notification.'
+            exit 0
+          }
+          $v = Get-Content -Raw ferrite-version.json | ConvertFrom-Json
+          $fields = @(
+            @{ name = 'Rust build'; value = "$($v.steam.buildId) [$($v.steam.branch)]"; inline = $true },
+            @{ name = 'Carbon'; value = $v.carbon.version; inline = $true }
+          )
+          if ($v.oxide) {
+            $fields += @{ name = 'Oxide'; value = $v.oxide.version; inline = $true }
+          }
+          $fields += @{ name = 'Carbon SHA-256'; value = $v.carbon.sha256.Substring(0, 12) + '…' }
+          $payload = @{
+            username = 'Ferrite Template'
+            embeds = @(
+              @{
+                title = '🔄 rust-template-ferrite обновлён'
+                url = "https://github.com/${{ github.repository }}/commit/$(git rev-parse HEAD)"
+                description = 'Синхронизированы новые сборки Rust (new-engine), Carbon и Oxide. Обновите локальную копию шаблона через git pull.'
+                color = 3066993
+                fields = $fields
+                footer = @{ text = 'workflow: sync-ferrite-data' }
+                timestamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssK')
+              }
+            )
+          } | ConvertTo-Json -Depth 10
+          try {
+            # Тело кодируется в UTF-8 явно, чтобы кириллица в embed не пострадала при отправке.
+            Invoke-RestMethod -Uri $env:WEBHOOK -Method Post -ContentType 'application/json' -Body ([System.Text.Encoding]::UTF8.GetBytes($payload)) | Out-Null
+            Write-Host 'Discord notification sent.'
+          } catch {
+            # URL вебхука никогда не выводится: секрет маскируется GitHub, а в сообщении ошибки он не печатается.
+            Write-Host "::warning::Failed to send Discord notification: $($_.Exception.Message)"
+          }

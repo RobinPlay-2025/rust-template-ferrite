@@ -48,22 +48,32 @@ $asset = $latest.carbon.asset
 $sha256 = $latest.carbon.sha256
 $version = (Get-Item -LiteralPath (Join-Path $ServerPath 'carbon/managed/Carbon.dll')).VersionInfo.ProductVersion
 
-# The JSON is written by hand so that Windows PowerShell 5.1 and PowerShell 7 produce identical files.
-$json = @"
-{
-  "steam": {
-    "appId": $FerriteSteamAppId,
-    "branch": "$FerriteSteamBranch",
-    "buildId": "$buildId"
-  },
-  "carbon": {
-    "tag": "$tag",
-    "asset": "$asset",
-    "sha256": "$sha256",
-    "version": "$version"
-  }
-}
-"@
+# The oxide section carries the last synced Oxide version. When Oxide is installed on the server
+# its version is read from the installation; otherwise the section is preserved so a plain Carbon
+# sync must not erase it (sync-oxide-references.ps1 keeps it up to date).
 $versionFile = Join-Path $Destination $FerriteVersionFileName
-[IO.File]::WriteAllText($versionFile, (($json -replace "`r`n", "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
+$oxide = $null
+if (Test-Path -LiteralPath (Join-Path $ServerPath 'oxide/.oxide/Oxide.Rust.dll')) {
+    $latestUrl = $FerriteOxideUrl
+    if ($LatestJson -and $latest.oxide) {
+        $latestUrl = $latest.oxide.url
+    }
+    $oxide = [pscustomobject]@{
+        url     = $latestUrl
+        version = Get-OxideFerriteVersion -ServerPath $ServerPath
+    }
+}
+elseif (Test-Path -LiteralPath $versionFile) {
+    $existing = Get-Content -LiteralPath $versionFile -Raw | ConvertFrom-Json
+    if ($existing.oxide) {
+        $oxide = [pscustomobject]@{
+            url     = $existing.oxide.url
+            version = $existing.oxide.version
+        }
+    }
+}
+
+$steamSection = [pscustomobject]@{ appId = $FerriteSteamAppId; branch = $FerriteSteamBranch; buildId = $buildId }
+$carbonSection = [pscustomobject]@{ tag = $tag; asset = $asset; sha256 = $sha256; version = $version }
+Write-FerriteVersionFile -Path $versionFile -Steam $steamSection -Carbon $carbonSection -Oxide $oxide
 Write-Host "Version file: $versionFile"

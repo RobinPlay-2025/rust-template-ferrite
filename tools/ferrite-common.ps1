@@ -8,6 +8,9 @@ $FerriteSteamCmdUrl = 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd
 $FerriteCarbonRepository = 'CarbonCommunity/Carbon'
 # Carbon build for Windows on Ferrite. The Vanilla variant is excluded: it has no Carbon.Oxide package.
 $FerriteCarbonAssetPattern = '^Carbon\.Windows\.(?!.*Vanilla).*Ferrite\.zip$'
+# Oxide for Ferrite ships a single artifact without a version in its name; the ETag header is the
+# only cheap change indicator (a HEAD request instead of downloading the whole zip).
+$FerriteOxideUrl = 'https://downloads.oxidemod.com/artifacts/Oxide.Rust/ferrite/Oxide.Rust.zip'
 $FerriteVersionFileName = 'ferrite-version.json'
 $FerriteRepositoryRoot = Split-Path $PSScriptRoot -Parent
 
@@ -226,6 +229,34 @@ function Get-OxideFerriteVersion {
     (Get-Item -LiteralPath $dll).VersionInfo.ProductVersion
 }
 
+function Get-OxideFerriteLatest {
+    # Resolves the current Oxide for Ferrite artifact. The download URL is fixed, so the change
+    # indicator is the ETag of the artifact (and Last-Modified as a human-readable fallback).
+    $headers = @{ 'User-Agent' = 'rust-template-ferrite' }
+    $response = Invoke-WebRequest -Method Head -Uri $FerriteOxideUrl -Headers $headers
+    $etag = $response.Headers['ETag']
+    if ($etag) {
+        $etag = $etag.Trim('"')
+    }
+    if (-not $etag) {
+        throw "The Oxide artifact at $FerriteOxideUrl did not report an ETag header."
+    }
+    $lastModified = $response.Headers['Last-Modified']
+    if ($lastModified) {
+        try {
+            $lastModified = ([DateTime]::Parse($lastModified, [Globalization.CultureInfo]::InvariantCulture)).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+        }
+        catch {
+            # Keep the raw header when it does not parse; the ETag remains the identifier.
+        }
+    }
+    [pscustomobject]@{
+        url          = $FerriteOxideUrl
+        etag         = $etag
+        lastModified = $lastModified
+    }
+}
+
 function Get-FerriteLatest {
     param(
         [Parameter(Mandatory = $true)][string]$SteamCmdPath,
@@ -244,6 +275,43 @@ function Get-FerriteLatest {
             sha256 = $asset.Sha256
         }
     }
+}
+
+function Write-FerriteVersionFile {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)]$Steam,
+        [Parameter(Mandatory = $true)]$Carbon,
+        $Oxide
+    )
+    # Single writer for ferrite-version.json: every sync script passes the sections it knows and
+    # the file always keeps the full set (steam, carbon, oxide). The JSON is assembled by hand so
+    # that Windows PowerShell 5.1 and PowerShell 7 produce identical files.
+    $lines = @(
+        '{',
+        '  "steam": {',
+        "    `"appId`": $($Steam.appId),",
+        "    `"branch`": `"$($Steam.branch)`",",
+        "    `"buildId`": `"$($Steam.buildId)`"",
+        '  },',
+        '  "carbon": {',
+        "    `"tag`": `"$($Carbon.tag)`",",
+        "    `"asset`": `"$($Carbon.asset)`",",
+        "    `"sha256`": `"$($Carbon.sha256)`",",
+        "    `"version`": `"$($Carbon.version)`"",
+        '  }'
+    )
+    if ($Oxide) {
+        $lines += @(
+            ',',
+            '  "oxide": {',
+            "    `"url`": `"$($Oxide.url)`",",
+            "    `"version`": `"$($Oxide.version)`"",
+            '  }'
+        )
+    }
+    $lines += '}'
+    [IO.File]::WriteAllText($Path, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
 }
 
 function Sync-ManagedAssemblies {
