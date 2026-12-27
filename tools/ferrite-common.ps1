@@ -234,14 +234,15 @@ function Get-OxideFerriteLatest {
     # indicator is the ETag of the artifact (and Last-Modified as a human-readable fallback).
     $headers = @{ 'User-Agent' = 'rust-template-ferrite' }
     $response = Invoke-WebRequest -Method Head -Uri $FerriteOxideUrl -Headers $headers
-    $etag = $response.Headers['ETag']
+    # Header values can be single strings or arrays depending on the PowerShell version.
+    $etag = @($response.Headers['ETag'])[0]
     if ($etag) {
-        $etag = $etag.Trim('"')
+        $etag = ([string]$etag).Trim('"')
     }
     if (-not $etag) {
         throw "The Oxide artifact at $FerriteOxideUrl did not report an ETag header."
     }
-    $lastModified = $response.Headers['Last-Modified']
+    $lastModified = @($response.Headers['Last-Modified'])[0]
     if ($lastModified) {
         try {
             $lastModified = ([DateTime]::Parse($lastModified, [Globalization.CultureInfo]::InvariantCulture)).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
@@ -306,9 +307,13 @@ function Write-FerriteVersionFile {
             ',',
             '  "oxide": {',
             "    `"url`": `"$($Oxide.url)`",",
-            "    `"version`": `"$($Oxide.version)`"",
-            '  }'
+            "    `"etag`": `"$($Oxide.etag)`",",
+            "    `"version`": `"$($Oxide.version)`""
         )
+        if ($Oxide.lastModified) {
+            $lines += "    `"lastModified`": `"$($Oxide.lastModified)`""
+        }
+        $lines += '  }'
     }
     $lines += '}'
     [IO.File]::WriteAllText($Path, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))

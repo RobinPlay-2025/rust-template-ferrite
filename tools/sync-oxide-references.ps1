@@ -5,7 +5,9 @@
 #>
 param(
     [Parameter(Mandatory = $true)][string]$ServerPath,
-    [string]$Destination
+    [string]$Destination,
+    # Latest builds reported by check-ferrite-updates.ps1; supplies the fresh Oxide etag.
+    [string]$LatestJson
 )
 
 . (Join-Path $PSScriptRoot 'ferrite-common.ps1')
@@ -28,12 +30,32 @@ Sync-ManagedAssemblies -SourcePath (Join-Path $ServerPath 'oxide/.oxide') -Targe
 $version = Get-OxideFerriteVersion -ServerPath $ServerPath
 
 # Rewrite the "oxide" section of ferrite-version.json through the shared writer, keeping the rest
-# of the file's sections intact.
+# of the file's sections intact. The etag comes from the fresh check (LatestJson) when available,
+# otherwise it is preserved from the existing file.
 $versionFile = Join-Path $Destination $FerriteVersionFileName
 $json = Get-Content -LiteralPath $versionFile -Raw | ConvertFrom-Json
+$latest = $null
+if ($LatestJson) {
+    $latest = $LatestJson | ConvertFrom-Json
+}
+$etag = $null
+$lastModified = $null
+if ($latest -and $latest.oxide) {
+    $etag = $latest.oxide.etag
+    $lastModified = $latest.oxide.lastModified
+}
+elseif ($json.oxide) {
+    $etag = $json.oxide.etag
+    $lastModified = $json.oxide.lastModified
+}
+if (-not $etag) {
+    throw "No Oxide etag available: run check-ferrite-updates.ps1 first or add an etag to $versionFile."
+}
 $oxideSection = [pscustomobject]@{
-    url     = $FerriteOxideUrl
-    version = $version
+    url          = $FerriteOxideUrl
+    etag         = $etag
+    lastModified = $lastModified
+    version      = $version
 }
 Write-FerriteVersionFile -Path $versionFile -Steam $json.steam -Carbon $json.carbon -Oxide $oxideSection
 Write-Host "Oxide $version synced. Version file: $versionFile"

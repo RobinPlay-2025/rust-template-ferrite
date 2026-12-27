@@ -73,7 +73,7 @@ jobs:
           LATEST: ${{ steps.check.outputs.latest }}
         run: |
           ./tools/install-oxide-ferrite.ps1 -Destination "${{ steps.drive.outputs.path }}"
-          ./tools/sync-oxide-references.ps1 -ServerPath "${{ steps.drive.outputs.path }}"
+          ./tools/sync-oxide-references.ps1 -ServerPath "${{ steps.drive.outputs.path }}" -LatestJson $env:LATEST
           $latest = $env:LATEST | ConvertFrom-Json
           $version = Get-Content -Raw ferrite-version.json | ConvertFrom-Json
           Write-Host "Oxide latest ETag: $($latest.oxide.etag); synced version: $($version.oxide.version)"
@@ -126,7 +126,14 @@ jobs:
               @{
                 title = '🔄 rust-template-ferrite обновлён'
                 url = "https://github.com/${{ github.repository }}/commit/$(git rev-parse HEAD)"
-                description = 'Синхронизированы новые сборки Rust (new-engine), Carbon и Oxide. Обновите локальную копию шаблона через git pull.'
+                description = @'
+Синхронизированы новые сборки Rust (new-engine), Carbon и Oxide.
+
+Как получить обновление:
+• Уже установлен шаблон — запустить UpdateFerrite.bat (скачает новые библиотеки, папку plugins не трогает)
+• Новая установка:
+  git clone https://github.com/RobinPlay-2025/rust-template-ferrite.git
+'@
                 color = 3066993
                 fields = $fields
                 footer = @{ text = 'workflow: sync-ferrite-data' }
