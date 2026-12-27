@@ -6,8 +6,12 @@ $FerriteSteamAppId = 258550
 $FerriteSteamBranch = 'new-engine'
 $FerriteSteamCmdUrl = 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip'
 $FerriteCarbonRepository = 'CarbonCommunity/Carbon'
-# Carbon build for Windows on Ferrite. The Vanilla variant is excluded: it has no Carbon.Oxide package.
-$FerriteCarbonAssetPattern = '^Carbon\.Windows\.(?!.*Vanilla).*Ferrite\.zip$'
+# Carbon build for Windows on Ferrite, matching the source RSM uses: the rustbeta staging release,
+# Minimal variant. The tag is pinned explicitly; Carbon re-uploads new builds under the same tag,
+# so change detection keeps working through the asset sha256. The Vanilla variant is excluded:
+# it has no Carbon.Oxide package.
+$FerriteCarbonTag = 'rustbeta_staging_ferrite_build'
+$FerriteCarbonAssetPattern = '^Carbon\.Windows\.Minimal\.Ferrite\.zip$'
 # Oxide for Ferrite ships a single artifact without a version in its name; the ETag header is the
 # only cheap change indicator (a HEAD request instead of downloading the whole zip).
 $FerriteOxideUrl = 'https://downloads.oxidemod.com/artifacts/Oxide.Rust/ferrite/Oxide.Rust.zip'
@@ -108,26 +112,24 @@ function Invoke-GitHubApi {
 
 function Find-FerriteCarbonAsset {
     param([string]$GitHubToken)
-    # Releases are listed from newest to oldest; the newest one with a Ferrite build wins.
-    # The release tag is not pinned here: Carbon has already renamed its Ferrite release once.
-    $releases = Invoke-GitHubApi -Uri "https://api.github.com/repos/$FerriteCarbonRepository/releases?per_page=30" -GitHubToken $GitHubToken
-    foreach ($release in $releases) {
-        foreach ($asset in $release.assets) {
-            if ($asset.name -notmatch $FerriteCarbonAssetPattern) {
-                continue
-            }
-            $sha256 = $null
-            if ($asset.digest) {
-                $sha256 = $asset.digest -replace '^sha256:', ''
-            }
-            return [pscustomobject]@{
-                Tag    = $release.tag_name
-                Name   = $asset.name
-                Sha256 = $sha256
-            }
+    # The pinned rustbeta staging release is the only source. Carbon re-uploads the asset under
+    # the same tag, so the sha256 keeps serving as the change indicator.
+    $release = Invoke-GitHubApi -Uri "https://api.github.com/repos/$FerriteCarbonRepository/releases/tags/$([Uri]::EscapeDataString($FerriteCarbonTag))" -GitHubToken $GitHubToken
+    foreach ($asset in $release.assets) {
+        if ($asset.name -notmatch $FerriteCarbonAssetPattern) {
+            continue
+        }
+        $sha256 = $null
+        if ($asset.digest) {
+            $sha256 = $asset.digest -replace '^sha256:', ''
+        }
+        return [pscustomobject]@{
+            Tag    = $release.tag_name
+            Name   = $asset.name
+            Sha256 = $sha256
         }
     }
-    throw "No Carbon release asset matching '$FerriteCarbonAssetPattern' was found in $FerriteCarbonRepository."
+    throw "No Carbon release asset matching '$FerriteCarbonAssetPattern' was found in the release '$FerriteCarbonTag' of $FerriteCarbonRepository."
 }
 
 function Install-SteamCmd {
