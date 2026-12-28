@@ -6,10 +6,9 @@ $FerriteSteamAppId = 258550
 $FerriteSteamBranch = 'new-engine'
 $FerriteSteamCmdUrl = 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip'
 $FerriteCarbonRepository = 'CarbonCommunity/Carbon'
-# Carbon build for Windows on Ferrite, matching the source RSM uses: the rustbeta staging release,
-# Minimal variant. The tag is pinned explicitly; Carbon re-uploads new builds under the same tag,
-# so change detection keeps working through the asset sha256. The Vanilla variant is excluded:
-# it has no Carbon.Oxide package.
+# Carbon build for Windows on Ferrite: the rustbeta staging release, Minimal variant. The tag is
+# pinned explicitly; Carbon re-uploads new builds under the same tag, so change detection keeps
+# working through the asset sha256. The Vanilla variant is excluded: it has no Carbon.Oxide package.
 $FerriteCarbonTag = 'rustbeta_staging_ferrite_build'
 $FerriteCarbonAssetPattern = '^Carbon\.Windows\.Minimal\.Ferrite\.zip$'
 # Oxide for Ferrite ships a single artifact without a version in its name; the ETag header is the
