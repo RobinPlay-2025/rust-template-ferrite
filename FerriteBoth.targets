@@ -1,0 +1,69 @@
+<Project>
+  <!-- CHANGE: Ссылки для конфигурации FerriteBoth: игровые сборки из bin/ (как в обеих одиночных
+       конфигурациях), Carbon API — из carbon/managed/, Oxide API — из oxide/.oxide/. Снимки
+       обновляют tools/sync-ferrite-references.ps1 и tools/sync-oxide-references.ps1; свойство
+       RustServerPath переключает на любую другую установку: `dotnet build -p:RustServerPath=...`
+       или RustServer.local.props. -->
+  <PropertyGroup>
+    <FerriteRoot Condition="'$(RustServerPath)' != ''">$([MSBuild]::EnsureTrailingSlash('$(RustServerPath)'))</FerriteRoot>
+    <FerriteRoot Condition="'$(RustServerPath)' == ''">$(MSBuildThisFileDirectory)</FerriteRoot>
+    <FerriteBin>$(FerriteRoot)bin</FerriteBin>
+    <OxideManaged>$(FerriteRoot)oxide/.oxide</OxideManaged>
+    <CarbonManaged>$(FerriteRoot)carbon/managed</CarbonManaged>
+    <CarbonManagedLib>$(CarbonManaged)/lib</CarbonManagedLib>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(FerriteBin)/Assembly-CSharp.dll')">
+    <!-- Игровые сборки Ferrite: тот же список, что в FerriteCarbon.targets -->
+    <Reference Include="Assembly-CSharp;Assembly-CSharp-firstpass;Assembly-CSharp.Tables;Facepunch.Console;Facepunch.Network;Facepunch.System;Facepunch.Unity;Ferrite.Engine;Ferrite.Engine.Math;Ferrite.Mathematics;Rust.Data;Rust.FileSystem;Rust.Global;Rust.Localization;0Harmony;Newtonsoft.Json">
+      <HintPath>$(FerriteBin)/%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(FerriteBin)/Ferrite*.dll;$(FerriteBin)/Facepunch*.dll;$(FerriteBin)/Rust*.dll;$(FerriteBin)/Assembly-CSharp*.dll" Exclude="$(FerriteBin)/Assembly-CSharp.dll;$(FerriteBin)/Assembly-CSharp-firstpass.dll;$(FerriteBin)/Assembly-CSharp.Tables.dll;$(FerriteBin)/Facepunch.Console.dll;$(FerriteBin)/Facepunch.Network.dll;$(FerriteBin)/Facepunch.System.dll;$(FerriteBin)/Facepunch.Unity.dll;$(FerriteBin)/Ferrite.Engine.dll;$(FerriteBin)/Ferrite.Engine.Math.dll;$(FerriteBin)/Ferrite.Mathematics.dll;$(FerriteBin)/Rust.Data.dll;$(FerriteBin)/Rust.FileSystem.dll;$(FerriteBin)/Rust.Global.dll;$(FerriteBin)/Rust.Localization.dll">
+      <Private>false</Private>
+    </Reference>
+    <!-- Carbon API: тот же набор, что в FerriteCarbon.targets -->
+    <Reference Include="$(CarbonManaged)/*.dll" Exclude="$(CarbonManaged)/Carbon.Bootstrap.dll;$(CarbonManaged)/Carbon.Preloader.dll;$(CarbonManaged)/Carbon.CompilerPolyfills.Generator.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(CarbonManaged)/packages/*.dll">
+      <Private>false</Private>
+    </Reference>
+    <!-- CHANGE: Oxide API изолируется псевдонимом. Типы Oxide-поверхности (RustPlugin, Timer,
+         IPlayer...) объявлены и в шиме Carbon.Oxide, и в реальных сборках Oxide — без псевдонима
+         это CS0433. Плагины берут их из шима Carbon.Oxide: он является подмножеством реального
+         API, поэтому код, собранный против шима, компилируется и на настоящем Oxide. -->
+    <Reference Include="Oxide.Core;Oxide.Rust;Oxide.Common;Oxide.CSharp;Oxide.Ferrite">
+      <HintPath>$(OxideManaged)/%(Identity).dll</HintPath>
+      <Aliases>oxide_real</Aliases>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Oxide.References">
+      <HintPath>$(OxideManaged)/Oxide.References.dll</HintPath>
+      <Aliases>oxide_ref</Aliases>
+      <Private>false</Private>
+    </Reference>
+    <!-- CHANGE: Библиотеки берутся из carbon/managed/lib; чего там нет — из oxide/.oxide/. -->
+    <_FerriteLib Include="JetBrains.Annotations;protobuf-net;protobuf-net.Core;websocket-sharp;System.Data.SQLite" />
+  </ItemGroup>
+
+  <!-- CHANGE: Библиотеки, которых нет в установке, пропускаются без предупреждений MSB3243. -->
+  <Target Name="FerriteBothAddLibraryReferences" BeforeTargets="ResolveAssemblyReferences" Condition="'@(_FerriteLib)' != ''">
+    <ItemGroup>
+      <Reference Include="@(_FerriteLib)" Condition="Exists('$(CarbonManagedLib)/%(_FerriteLib.Identity).dll')">
+        <HintPath>$(CarbonManagedLib)/%(_FerriteLib.Identity).dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+      <Reference Include="@(_FerriteLib)" Condition="!Exists('$(CarbonManagedLib)/%(_FerriteLib.Identity).dll') And Exists('$(OxideManaged)/%(_FerriteLib.Identity).dll')">
+        <HintPath>$(OxideManaged)/%(_FerriteLib.Identity).dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="ValidateFerriteBothInstallation" BeforeTargets="ResolveAssemblyReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(RustServerPath)' != '' And !Exists('$(FerriteBin)/ferrite-server.runtimeconfig.json')" Text="RustServerPath '$(RustServerPath)' is not a Ferrite server installation: bin/ferrite-server.runtimeconfig.json is missing." />
+    <Error Condition="'$(RustServerPath)' != '' And (!Exists('$(CarbonManaged)/Carbon.dll') Or !Exists('$(OxideManaged)/Oxide.Core.dll'))" Text="RustServerPath '$(RustServerPath)' must have both frameworks: carbon/managed/Carbon.dll and oxide/.oxide/Oxide.Core.dll are missing." />
+    <Error Condition="'$(RustServerPath)' == '' And (!Exists('$(FerriteBin)/Assembly-CSharp.dll') Or !Exists('$(CarbonManaged)/Carbon.dll') Or !Exists('$(OxideManaged)/Oxide.Core.dll'))" Text="Reference assemblies are missing in the repository snapshot (bin/Assembly-CSharp.dll, carbon/managed/Carbon.dll, oxide/.oxide/Oxide.Core.dll). Run tools/sync-ferrite-references.ps1 and tools/sync-oxide-references.ps1, or pass -p:RustServerPath with a Ferrite server that has both frameworks." />
+  </Target>
+</Project>

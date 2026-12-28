@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <!-- CHANGE: Две конфигурации под Ferrite: FerriteCarbon (по умолчанию) и FerriteOxide.
+    <!-- CHANGE: Три конфигурации под Ferrite: FerriteCarbon (по умолчанию), FerriteOxide и
+         FerriteBoth (совмещённые ссылки обоих фреймворков для мультиплатформенных плагинов).
          Выбор синхронизируется с .vscode/settings.json скриптом UpdateFerrite.ps1. -->
-    <Configurations>FerriteCarbon;FerriteOxide</Configurations>
+    <Configurations>FerriteCarbon;FerriteOxide;FerriteBoth</Configurations>
     <!-- CHANGE: Символы заданы как в настройках компилятора сервера. -->
     <DefineConstants>$(DefineConstants);RUST</DefineConstants>
     <!-- CHANGE: Компилируются только исходники плагинов из plugins/. -->
@@ -28,6 +29,14 @@
     <DefineConstants>$(DefineConstants);OXIDE</DefineConstants>
   </PropertyGroup>
 
+  <!-- CHANGE: FerriteBoth — совмещённая конфигурация для разработки плагинов сразу под оба
+       фреймворка: задаются оба API-символа (CARBON и OXIDE, ветки #if берут CARBON как
+       первичный API) и оба символа локальной сборки шаблона (FERRITECARBON/FERRITEOXIDE —
+       отключают assembly-атрибуты ScriptTables, слот которых в общей DLL один). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'FerriteBoth'">
+    <DefineConstants>$(DefineConstants);CARBON;OXIDE;FERRITECARBON;FERRITEOXIDE</DefineConstants>
+  </PropertyGroup>
+
   <PropertyGroup Condition="'$(Configuration)' == 'FerriteCarbon'">
     <DefineConstants>$(DefineConstants);CARBON</DefineConstants>
   </PropertyGroup>
@@ -37,6 +46,7 @@
   <Import Project="FerriteFramework.props" />
   <Import Project="FerriteCarbon.targets" Condition="'$(Configuration)' == 'FerriteCarbon'" />
   <Import Project="FerriteOxide.targets" Condition="'$(Configuration)' == 'FerriteOxide'" />
+  <Import Project="FerriteBoth.targets" Condition="'$(Configuration)' == 'FerriteBoth'" />
 
   <ItemGroup>
     <Compile Include="plugins/**/*.cs" />

@@ -3,12 +3,13 @@
 #
 # Works like update.ps1 in rust-template: run UpdateFerrite.bat, it downloads the fresh template
 # from GitHub and overwrites the system files. The plugins folder is never touched.
-# CHANGE: like the original updater, the framework (Oxide or Carbon) can be picked interactively
-# or passed as -Framework; the choice is synced to .vscode/settings.json and FerriteFramework.props.
+# CHANGE: like the original updater, the framework (Oxide, Carbon or Both for multi-framework
+# plugin development) can be picked interactively or passed as -Framework; the choice is synced
+# to .vscode/settings.json and FerriteFramework.props.
 
 param (
     [Parameter(Mandatory=$false)]
-    [ValidateSet("Oxide", "Carbon", "Ask")]
+    [ValidateSet("Oxide", "Carbon", "Both", "Ask")]
     [string]$Framework = "Ask"
 )
 
@@ -18,14 +19,16 @@ if ($Framework -eq "Ask") {
     Write-Host "==========================================" -ForegroundColor Cyan
     Write-Host "1. Oxide" -ForegroundColor White
     Write-Host "2. Carbon (Default)" -ForegroundColor White
+    Write-Host "3. Oxide + Carbon (both frameworks for plugin development)" -ForegroundColor White
     Write-Host ""
-    $choice = Read-Host "Choose option [1-2]"
+    $choice = Read-Host "Choose option [1-3]"
     if ($choice -eq "1") { $Framework = "Oxide" }
+    elseif ($choice -eq "3") { $Framework = "Both" }
     else { $Framework = "Carbon" }
 }
 
 # --- Automatic VS Code Setting Update ---
-# CHANGE: runs for both interactive and explicit (-Framework Oxide|Carbon) invocation.
+# CHANGE: runs for both interactive and explicit (-Framework Oxide|Carbon|Both) invocation.
 $SettingsPath = Join-Path $PSScriptRoot ".vscode/settings.json"
 if (Test-Path $SettingsPath) {
     try {
@@ -161,28 +164,35 @@ Write-Host "Outdated libraries removed: $removedCount"
 # CHANGE: Step 2 overwrites csproj/props from the repository, so this runs strictly after it.
 # CHANGE: Without this IDE compilation and `dotnet build` without -p:Configuration used the
 # CHANGE: hardcoded default and gave false CS0246/CS0103 errors for plugins of the other framework.
-$CsprojPath = Join-Path $PSScriptRoot "rust.template.csproj"
-if (Test-Path $CsprojPath) {
-    try {
-        $csprojContent = Get-Content $CsprojPath -Raw
-        $csprojContent = $csprojContent -replace "<FerriteFramework>(Oxide|Carbon)</FerriteFramework>", "<FerriteFramework>$Framework</FerriteFramework>"
-        Set-Content $CsprojPath $csprojContent -NoNewline
-        Write-Host "--- Default framework set to: $Framework ---" -ForegroundColor Green
-    } catch {
-        Write-Warning "Could not update rust.template.csproj: $_"
+# CHANGE: "Both" is not a FerriteFramework value - it only picks the solution configuration
+# (FerriteBoth) in .vscode/settings.json above; the props fallback stays Oxide or Carbon, so the
+# explicit build mapping for plugins that rely on Debug/Release keeps working with one framework.
+if ($Framework -ne "Both") {
+    $CsprojPath = Join-Path $PSScriptRoot "rust.template.csproj"
+    if (Test-Path $CsprojPath) {
+        try {
+            $csprojContent = Get-Content $CsprojPath -Raw
+            $csprojContent = $csprojContent -replace "<FerriteFramework>(Oxide|Carbon)</FerriteFramework>", "<FerriteFramework>$Framework</FerriteFramework>"
+            Set-Content $CsprojPath $csprojContent -NoNewline
+            Write-Host "--- Default framework set to: $Framework ---" -ForegroundColor Green
+        } catch {
+            Write-Warning "Could not update rust.template.csproj: $_"
+        }
     }
-}
 
-$FrameworkPropsPath = Join-Path $PSScriptRoot "FerriteFramework.props"
-if (Test-Path $FrameworkPropsPath) {
-    try {
-        $propsContent = Get-Content $FrameworkPropsPath -Raw
-        $propsContent = $propsContent -replace "<FerriteFramework>(Oxide|Carbon)</FerriteFramework>", "<FerriteFramework>$Framework</FerriteFramework>"
-        Set-Content $FrameworkPropsPath $propsContent -NoNewline
-        Write-Host "--- FerriteFramework.props set to: $Framework ---" -ForegroundColor Green
-    } catch {
-        Write-Warning "Could not update FerriteFramework.props: $_"
+    $FrameworkPropsPath = Join-Path $PSScriptRoot "FerriteFramework.props"
+    if (Test-Path $FrameworkPropsPath) {
+        try {
+            $propsContent = Get-Content $FrameworkPropsPath -Raw
+            $propsContent = $propsContent -replace "<FerriteFramework>(Oxide|Carbon)</FerriteFramework>", "<FerriteFramework>$Framework</FerriteFramework>"
+            Set-Content $FrameworkPropsPath $propsContent -NoNewline
+            Write-Host "--- FerriteFramework.props set to: $Framework ---" -ForegroundColor Green
+        } catch {
+            Write-Warning "Could not update FerriteFramework.props: $_"
+        }
     }
+} else {
+    Write-Host "--- FerriteBoth selected: build with 'dotnet build -c FerriteBoth' or the VS Code configuration FerriteBoth|Any CPU ---" -ForegroundColor Green
 }
 
 Write-Header "DONE! UPDATE COMPLETE (100%)"
